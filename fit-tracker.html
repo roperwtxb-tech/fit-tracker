@@ -142,6 +142,12 @@
   .protein-reset{width:100%;margin-top:10px;padding:8px;background:transparent;border:1px solid var(--line);border-radius:4px;color:var(--paper-dim);font-family:var(--font-mono);font-size:11px;}
 
   .backup-row{display:flex;gap:8px;margin-bottom:16px;}
+  .paleo-link{display:block;margin:0 0 14px;padding:12px 14px;background:var(--bg-card);border:1px solid var(--rust-dim);border-radius:8px;color:var(--paper);text-decoration:none;font-family:var(--font-mono);font-size:12px;letter-spacing:0.3px;}
+  .applinks{margin-top:8px;font-family:var(--font-mono);font-size:11px;}
+  .applinks a{color:var(--paper-dim);text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:3px 9px;margin-right:4px;display:inline-block;margin-top:4px;}
+  #syncDot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin-left:8px;background:var(--good);}
+  #syncDot[data-state="busy"]{background:#c9a646;}
+  #syncDot[data-state="off"]{background:var(--rust);}
   .backup-row button{flex:1;padding:10px;background:var(--bg-card);border:1px solid var(--line);border-radius:6px;color:var(--paper);font-family:var(--font-mono);font-size:12px;letter-spacing:0.5px;}
 </style>
 </head>
@@ -149,8 +155,9 @@
 
 <header>
   <div class="eyebrow">Roped In &middot; Training Log</div>
-  <h1>Fit Tracker</h1>
+  <h1>Fit Tracker<span id="syncDot" data-state="busy" title="Syncing…"></span></h1>
   <div class="sub">4+1 day home gym plan &middot; fat loss / strength</div>
+  <div class="applinks"><a href="https://roperwtxb-tech.github.io/paleo-guide/">🥩 Paleo Guide</a><a href="https://roperwtxb-tech.github.io/roped-in-ranch/roped-in-ranch.html">🤠 Ranch</a></div>
 </header>
 
 <div class="tabs">
@@ -204,8 +211,9 @@
       <div class="stat-row"><span class="label">Maintenance (TDEE)</span><span class="val">~3,400 cal</span></div>
       <div class="stat-row"><span class="label">Fat-loss target</span><span class="val">2,700&ndash;2,900 cal</span></div>
       <div class="stat-row"><span class="label">Protein</span><span class="val">200&ndash;220 g</span></div>
-      <div class="stat-row"><span class="label">Fat</span><span class="val">75&ndash;95 g</span></div>
-      <div class="stat-row"><span class="label">Carbs</span><span class="val">200&ndash;280 g</span></div>
+      <div class="stat-row"><span class="label">Fat</span><span class="val">140&ndash;180 g</span></div>
+      <div class="stat-row"><span class="label">Carbs</span><span class="val">100&ndash;150 g</span></div>
+      <p style="font-size:12px;line-height:1.5;color:var(--paper-dim);margin:10px 0 0;">Paleo-friendly split (updated Nov 2026): carbs mostly from vegetables, fruit, sweet potato and squash, with the higher end on lifting days. Fat fills the rest of the calories. If lifts stall or energy tanks for a week or more, nudge carbs up 25&nbsp;g.</p>
     </div>
     <div class="card">
       <h3>Today's Protein</h3>
@@ -226,13 +234,14 @@
       </div>
       <button class="protein-reset" id="proteinResetBtn">Reset Today</button>
     </div>
+    <a class="paleo-link" href="https://roperwtxb-tech.github.io/paleo-guide/">🥩 Recipes, shopping list &amp; label cheat sheet in the Paleo Guide →</a>
     <div class="card">
       <h3>Fits Your Protocol</h3>
       <p style="font-size:13px;line-height:1.6;color:var(--paper-dim);margin:0 0 8px;">
-        <b style="color:var(--paper);">Best protein:</b> fresh-butchered meat eaten soon after processing &mdash; histamine climbs the longer it sits, even refrigerated. Eggs and fresh goat milk products work well too.
+        <b style="color:var(--paper);">Best protein:</b> beef, pork, goat, poultry, fish and eggs &mdash; fresh or frozen. Organ meat (liver) once or twice a week is a big nutrient win.
       </p>
       <p style="font-size:13px;line-height:1.6;color:var(--paper-dim);margin:0 0 8px;">
-        <b style="color:var(--paper);">Avoid:</b> cured, smoked, or aged meats, and leftovers held more than a day or two &mdash; freeze portions instead.
+        <b style="color:var(--paper);">Bacon &amp; sausage:</b> fine for you &mdash; just read labels for added sugar, fillers and seed oils. (Riley's low-histamine rules live in the family Diet Guide, not here.)
       </p>
       <p style="font-size:13px;line-height:1.6;color:var(--paper-dim);margin:0;">
         <b style="color:var(--paper);">Carbs:</b> garden vegetables and orchard fruit. Sweet potatoes and squash around lifting days if energy dips.
@@ -830,6 +839,158 @@ populateProgressSelect();
 renderProgress();
 renderBody();
 renderProtein();
+
+// Open a tab from the link, e.g. fit-tracker.html#body (used by the Paleo Guide).
+function openFromHash(){
+  const v = (location.hash || '').replace('#', '');
+  const t = v && document.querySelector('.tab[data-view="' + v + '"]');
+  if (t) t.click();
+}
+openFromHash();
+window.addEventListener('hashchange', openFromHash);
+
+// Called by the sync code when the other device changed something.
+window.onSyncChange = function(){
+  renderHistory();
+  populateProgressSelect();
+  renderProgress();
+  renderBody();
+  renderProtein();
+};
+window.SYNC_PUSH_KEYS = ['fitTrackerHistory','fitTrackerBody','fitTrackerProtein'];
+window.SYNC_READ_KEYS = [];
+</script>
+<script>
+/* ---------- CLOUD SYNC (shared by Sean's Paleo Guide and Fit Tracker) ----------
+   Copies chosen localStorage keys to the Supabase table sean_kv so the phone and
+   tablet stay in step. Last change wins, per key. Set window.SYNC_PUSH_KEYS (keys
+   this app owns and uploads) and window.SYNC_READ_KEYS (keys it only reads) before
+   this runs; set window.onSyncChange(keys) to refresh the screen after a download. */
+(function(){
+  const URL_KV = 'https://hrtuhexblsbdjfdbfblg.supabase.co/rest/v1/sean_kv';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhydHVoZXhibHNiZGpmZGJmYmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMzg2MjAsImV4cCI6MjA5OTcxNDYyMH0.UuG4vU-qqcEs7LffzhgDqb2tVBq9RaeR1gwhvOpJXvs';
+  const H = {apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json'};
+  const PUSH = window.SYNC_PUSH_KEYS || [], READ = window.SYNC_READ_KEYS || [];
+  const ALL = PUSH.concat(READ);
+  const ST = k => '__st_' + k;
+  const LS = window.localStorage;
+  const rawSet = Storage.prototype.setItem;
+  const set = (k, v) => { try { rawSet.call(LS, k, v); } catch(e) {} };
+  let dirty;
+  try { dirty = new Set(JSON.parse(LS.getItem('__sync_dirty') || '[]').filter(k => PUSH.includes(k))); } catch(e) { dirty = new Set(); }
+  const saveDirty = () => set('__sync_dirty', JSON.stringify([...dirty].concat(otherDirty())));
+  // Another app on the same address may have its own dirty keys in the shared list; keep them.
+  function otherDirty(){ try { return JSON.parse(LS.getItem('__sync_dirty') || '[]').filter(k => !PUSH.includes(k)); } catch(e) { return []; } }
+  let timer = null, pushing = false;
+
+  // Every save the app makes goes through localStorage.setItem, so catching it here
+  // syncs every feature without touching each save function.
+  Storage.prototype.setItem = function(k, v){
+    rawSet.call(this, k, v);
+    if (this === LS && PUSH.includes(k)){
+      set(ST(k), String(Date.now()));
+      dirty.add(k); saveDirty();
+      clearTimeout(timer); timer = setTimeout(push, 1500);
+    }
+  };
+
+  function status(state){
+    const el = document.getElementById('syncDot');
+    if (!el) return;
+    el.dataset.state = state;
+    el.title = state === 'ok' ? 'Synced' : state === 'busy' ? 'Syncing…' : 'Offline — changes are saved on this device and will sync later';
+  }
+
+  async function push(){
+    if (pushing || !dirty.size) return;
+    if (!navigator.onLine){ status('off'); return; }
+    pushing = true; status('busy');
+    const keys = [...dirty];
+    const stamps = {};
+    const rows = keys.map(k => { stamps[k] = LS.getItem(ST(k)) || String(Date.now()); return {key: k, value: LS.getItem(k), updated_at: stamps[k]}; });
+    try {
+      const r = await fetch(URL_KV, {method: 'POST', headers: Object.assign({Prefer: 'resolution=merge-duplicates,return=minimal'}, H), body: JSON.stringify(rows)});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      // Only clear a key if it wasn't changed again while we were uploading.
+      keys.forEach(k => { if ((LS.getItem(ST(k)) || '') === stamps[k]) dirty.delete(k); });
+      saveDirty(); status('ok');
+    } catch(e) {
+      console.warn('Sync upload failed, will retry', e); status('off');
+      setTimeout(push, 15000);
+    } finally {
+      pushing = false;
+      if (dirty.size && navigator.onLine) { clearTimeout(timer); timer = setTimeout(push, 1500); }
+    }
+  }
+
+  function ident(x){ return (x && typeof x === 'object') ? String(x.id || x.date || x.n || JSON.stringify(x)) : JSON.stringify(x); }
+  // First sync on a device that already has data: combine instead of overwriting.
+  function merge(localStr, remoteStr){
+    let a, b;
+    try { a = JSON.parse(localStr); b = JSON.parse(remoteStr); } catch(e) { return localStr; }
+    if (Array.isArray(a) && Array.isArray(b)){
+      const seen = new Set(a.map(ident));
+      const out = a.concat(b.filter(x => !seen.has(ident(x))));
+      if (out.length && out.every(x => x && x.date)){
+        const desc = a.length > 1 ? String(a[0].date) > String(a[a.length-1].date) : false;
+        out.sort((x, y) => desc ? String(y.date).localeCompare(String(x.date)) : String(x.date).localeCompare(String(y.date)));
+      }
+      return JSON.stringify(out);
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') return JSON.stringify(Object.assign({}, b, a));
+    return localStr;
+  }
+
+  async function pull(){
+    if (!ALL.length) return;
+    if (!navigator.onLine){ status('off'); return; }
+    status('busy');
+    try {
+      const q = '?select=key,value,updated_at&key=in.(' + ALL.map(k => '"' + k + '"').join(',') + ')';
+      const r = await fetch(URL_KV + q, {headers: H});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const rows = await r.json();
+      const remote = {}; rows.forEach(x => remote[x.key] = x);
+      const changed = [];
+      ALL.forEach(k => {
+        const rm = remote[k], lstamp = LS.getItem(ST(k)), lval = LS.getItem(k);
+        const own = PUSH.includes(k);
+        if (!rm){
+          if (own && lval != null){ if (!lstamp) set(ST(k), String(Date.now())); dirty.add(k); }
+          return;
+        }
+        const rt = +rm.updated_at || 0, lt = +lstamp || 0;
+        if (own && !lstamp && lval != null && rm.value != null){
+          const m = merge(lval, rm.value);
+          set(k, m); set(ST(k), String(Date.now())); dirty.add(k);
+          if (m !== lval) changed.push(k);
+        } else if (own && rt > lt && dirty.has(k) && lval != null && rm.value != null){
+          // Both devices changed this before syncing: combine them instead of dropping one.
+          const m = merge(lval, rm.value);
+          set(k, m); set(ST(k), String(Date.now())); dirty.add(k);
+          if (m !== lval) changed.push(k);
+        } else if (rt > lt && rm.value != null){
+          if (rm.value !== lval){ set(k, rm.value); changed.push(k); }
+          set(ST(k), String(rt));
+          dirty.delete(k);
+        } else if (own && lt > rt){
+          dirty.add(k);
+        }
+      });
+      saveDirty();
+      if (changed.length && typeof window.onSyncChange === 'function'){ try { window.onSyncChange(changed); } catch(e) { console.error(e); } }
+      status('ok');
+      if (dirty.size) push();
+    } catch(e) {
+      console.warn('Sync download failed', e); status('off');
+    }
+  }
+
+  window.syncNow = pull;
+  window.addEventListener('online', () => { pull(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pull); else setTimeout(pull, 0);
+})();
 </script>
 
 </body>
